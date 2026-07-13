@@ -5,6 +5,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button, Card, Badge } from "@/components/ui";
 
+type OrderEvent = {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  actorRole: string;
+  message: string | null;
+  createdAt: string;
+};
+
 type TrackerData = {
   orderId: string;
   status: string;
@@ -14,6 +23,7 @@ type TrackerData = {
   proposedSlot: string | null;
   collectMessage: string;
   steps: { label: string; completed: boolean; active: boolean }[];
+  events: OrderEvent[];
   canConfirmReceipt: boolean;
   canApproveSlotChange: boolean;
 };
@@ -89,6 +99,24 @@ export default function OrderTrackerPage() {
           ))}
         </ol>
       </Card>
+
+      {data.events && data.events.length > 0 && (
+        <Card>
+          <h2 className="mb-3 font-semibold">Order updates</h2>
+          <ul className="space-y-3">
+            {data.events.map((event) => (
+              <li key={event.id} className="border-l-2 border-orange-200 pl-3 text-sm">
+                <p className="font-medium text-gray-900">
+                  {event.message ?? `${event.fromStatus ?? "NEW"} → ${event.toStatus}`}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {event.actorRole} · {new Date(event.createdAt).toLocaleString()}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {data.canConfirmReceipt && (
         <Button className="w-full" onClick={confirmReceipt}>I received my order</Button>
