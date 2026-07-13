@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  RESTAURANT
+  ADMIN
+}
+
+enum RestaurantStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+}
+
+enum OrderStatus {
+  PLACED
+  SLOT_CHANGE_PENDING
+  RESTAURANT_ACCEPTED
+  RESTAURANT_REJECTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  EN_ROUTE
+  ARRIVED_AT_GATE
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  COD
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  passwordHash String
+  name         String
+  role         Role
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  studentProfile StudentProfile?
+  restaurant   Restaurant?
+  orders       Order[]         @relation("StudentOrders")
+}
+
+model StudentProfile {
+  id        String @id @default(cuid())
+  userId    String @unique
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roomNote  String?
+}
+
+model Campus {
+  id             String          @id @default(cuid())
+  name           String
+  shortName      String
+  deliveryPoints DeliveryPoint[]
+  deliverySlots  DeliverySlot[]
+  createdAt      DateTime        @default(now())
+}
+
+model DeliveryPoint {
+  id        String   @id @default(cuid())
+  campusId  String
+  campus    Campus   @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  name      String
+  sortOrder Int
+  orders    Order[]
+}
+
+model DeliverySlot {
+  id           String   @id @default(cuid())
+  campusId     String
+  campus       Campus   @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  label        String
+  deliveryTime String
+  sortOrder    Int
+  orders       Order[]  @relation("ActiveSlot")
+  requestedOrders Order[] @relation("RequestedSlot")
+  proposedOrders  Order[] @relation("ProposedSlot")
+}
+
+model Restaurant {
+  id          String           @id @default(cuid())
+  ownerId     String           @unique
+  owner       User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  cuisineTags String[]
+  status      RestaurantStatus @default(PENDING)
+  avgPrepMinutes Int           @default(20)
+  distanceKm  Float            @default(1.0)
+  menuItems   MenuItem[]
+  orders      Order[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model MenuItem {
+  id           String     @id @default(cuid())
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  pricePaise   Int
+  category     String     @default("Main")
+  isAvailable  Boolean    @default(true)
+  orderItems   OrderItem[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Order {
+  id                    String        @id @default(cuid())
+  orderShortCode        String
+  studentId             String
+  student               User          @relation("StudentOrders", fields: [studentId], references: [id])
+  restaurantId          String
+  restaurant            Restaurant    @relation(fields: [restaurantId], references: [id])
+  deliveryPointId       String
+  deliveryPoint         DeliveryPoint @relation(fields: [deliveryPointId], references: [id])
+  deliverySlotId        String
+  deliverySlot          DeliverySlot  @relation("ActiveSlot", fields: [deliverySlotId], references: [id])
+  requestedSlotId       String
+  requestedSlot         DeliverySlot  @relation("RequestedSlot", fields: [requestedSlotId], references: [id])
+  proposedSlotId        String?
+  proposedSlot          DeliverySlot? @relation("ProposedSlot", fields: [proposedSlotId], references: [id])
+  allowSlotRollforward  Boolean       @default(false)
+  status                OrderStatus   @default(PLACED)
+  paymentMethod         PaymentMethod @default(COD)
+  totalPaise            Int
+  roomNote              String?
+  prepTimeMinutes       Int?
+  deliveryStaffName     String?
+  estimatedDeliveryAt   DateTime
+  deliveryTimeAt        DateTime
+  cancelReason          String?
+  slaDeadlineAt         DateTime?
+  slotChangeDeadlineAt  DateTime?
+  studentConfirmedAt    DateTime?
+  restaurantDeliveredAt DateTime?
+  arrivedAtGateAt       DateTime?
+  items                 OrderItem[]
+  events                OrderEvent[]
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([restaurantId, status])
+  @@index([deliverySlotId])
+  @@index([deliveryPointId])
+  @@index([studentId])
+  @@index([status])
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  name       String
+  pricePaise Int
+  quantity   Int
+}
+
+model OrderEvent {
+  id         String       @id @default(cuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  actorRole  Role
+  actorId    String?
+  message    String?
+  createdAt  DateTime     @default(now())
+
+  @@index([orderId])
+}
+
+model PlacementOtp {
+  id        String   @id @default(cuid())
+  userId    String
+  otp       String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
